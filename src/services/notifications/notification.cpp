@@ -174,18 +174,22 @@ void Notification::updateProperties(
 	auto deletedActions = QVector<NotificationAction*>();
 
 	if (actions.length() % 2 == 0) {
+		// Computed per action set, so updates through replaces_id can drop the reply box.
+		bool hasInlineReply = false;
+		QString inlineReplyPlaceholder;
+
 		int ai = 0;
 		for (auto i = 0; i != actions.length(); i += 2) {
 			const auto& identifier = actions.at(i);
 			const auto& text = actions.at(i + 1);
 
 			if (identifier == "inline-reply" && NotificationServer::instance()->support.inlineReply) {
-				if (this->bHasInlineReply) {
+				if (hasInlineReply) {
 					qCWarning(logNotifications) << this << '(' << appName << ')'
 					                            << "sent an action set with duplicate inline-reply actions.";
 				} else {
-					this->bHasInlineReply = true;
-					this->bInlineReplyPlaceholder = text;
+					hasInlineReply = true;
+					inlineReplyPlaceholder = text;
 				}
 				// skip inserting this action into action list
 				continue;
@@ -216,6 +220,9 @@ void Notification::updateProperties(
 			this->mActions.remove(i - 1);
 			actionsChanged = true;
 		}
+
+		this->bHasInlineReply = hasInlineReply;
+		this->bInlineReplyPlaceholder = inlineReplyPlaceholder;
 	} else {
 		qCWarning(logNotifications) << this << '(' << appName << ')'
 		                            << "sent an action set of an invalid length.";
