@@ -6,6 +6,7 @@
 #include <qlogging.h>
 #include <qloggingcategory.h>
 #include <qobject.h>
+#include <qpointer.h>
 #include <qproperty.h>
 #include <qtmetamacros.h>
 #include <qtypes.h>
@@ -13,6 +14,9 @@
 #include "../../core/desktopentry.hpp"
 #include "../../core/iconimageprovider.hpp"
 #include "../../core/logcat.hpp"
+#ifdef QS_WAYLAND
+#include "../../wayland/activation.hpp"
+#endif
 #include "dbusimage.hpp"
 #include "server.hpp"
 
@@ -43,12 +47,38 @@ QString NotificationAction::identifier() const { return this->mIdentifier; }
 QString NotificationAction::text() const { return this->mText; }
 
 void NotificationAction::invoke() {
-	if (this->notification->isRetained()) {
+	if (this->invoking) return;
+	if (!this->notification || this->notification->isRetained()) {
 		qCritical() << "Cannot invoke destroyed notification" << this;
 		return;
 	}
 
-	NotificationServer::instance()->ActionInvoked(this->notification->id(), this->mIdentifier);
+#ifdef QS_WAYLAND
+	this->invoking = true;
+	auto callback = [action = QPointer(this)](const QString& token) {
+		if (action) action->invokeWithToken(token);
+	};
+
+	if (qs::wayland::activation::requestActivationToken(callback)) return;
+	this->invoking = false;
+#endif
+	this->invokeWithToken({});
+}
+
+void NotificationAction::invokeWithToken(const QString& token) {
+	this->invoking = false;
+	if (!this->notification || this->notification->isRetained()) {
+		return;
+	}
+
+	auto* server = NotificationServer::instance();
+	const auto id = this->notification->id();
+
+	if (!token.isEmpty()) {
+		emit server->ActivationToken(id, token);
+	}
+
+	emit server->ActionInvoked(id, this->mIdentifier);
 
 	if (!this->notification->bindableResident().value()) {
 		this->notification->close(NotificationCloseReason::Dismissed);

@@ -268,9 +268,12 @@ signals:
 	void textChanged();
 
 private:
+	void invokeWithToken(const QString& token);
+
 	Notification* notification;
 	QString mIdentifier;
 	QString mText;
+	bool invoking = false;
 };
 
 } // namespace qs::service::notifications

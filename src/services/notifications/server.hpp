@@ -62,6 +62,7 @@ signals:
 	void NotificationClosed(quint32 id, quint32 reason);
 	void ActionInvoked(quint32 id, QString action);
 	void NotificationReplied(quint32 id, QString replyText);
+	void ActivationToken(quint32 id, QString activationToken);
 	// NOLINTEND
 
 private slots:
